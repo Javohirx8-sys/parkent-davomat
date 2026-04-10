@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Parkent Hokimiyati | Davomat Portali</title>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #f0f2f5; margin: 0; padding: 20px; }
+        .container { max-width: 1100px; margin: auto; background: white; padding: 30px; border-radius: 15px; box-shadow: 0 10px 25px rgba(0,0,0,0.1); }
+        .header { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #3498db; margin-bottom: 25px; padding-bottom: 15px; }
+        .header h1 { color: #2c3e50; margin: 0; font-size: 24px; }
+        .filters { display: flex; gap: 15px; background: #f8f9fa; padding: 20px; border-radius: 10px; margin-bottom: 20px; flex-wrap: wrap; }
+        .filter-group { display: flex; flex-direction: column; }
+        label { font-weight: bold; margin-bottom: 5px; color: #555; }
+        input { padding: 10px; border: 1px solid #ddd; border-radius: 6px; font-size: 14px; }
+        button { background: #3498db; color: white; border: none; padding: 10px 20px; border-radius: 6px; cursor: pointer; align-self: flex-end; transition: 0.3s; }
+        button:hover { background: #2980b9; }
+        table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+        th { background-color: #34495e; color: white; padding: 12px; text-align: left; position: sticky; top: 0; }
+        td { padding: 12px; border-bottom: 1px solid #eee; color: #333; }
+        tr:nth-child(even) { background-color: #fdfdfd; }
+        tr:hover { background-color: #f1f4f6; }
+        .badge { background: #27ae60; color: white; padding: 4px 10px; border-radius: 50px; font-size: 12px; }
+        .no-data { text-align: center; padding: 40px; color: #999; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="header">
+        <h1>Parkent Davomat Monitoringi</h1>
+        <div id="clock" style="font-weight: bold; color: #3498db;"></div>
+    </div>
+
+    <div class="filters">
+        <div class="filter-group">
+            <label>Kalendar (Sana):</label>
+            <input type="date" id="dateInput">
+        </div>
+        <div class="filter-group">
+            <label>Xodim Ismi:</label>
+            <input type="text" id="nameInput" placeholder="Ism bo'yicha qidiruv...">
+        </div>
+        <button onclick="applyFilters()">Qidirish</button>
+        <button style="background: #95a5a6;" onclick="resetFilters()">Tozalash</button>
+    </div>
+
+    <table id="attendanceTable">
+        <thead>
+            <tr>
+                <th>Sana va Vaqt</th>
+                <th>Xodim Ismi</th>
+                <th>Xodim ID</th>
+                <th>Holat</th>
+            </tr>
+        </thead>
+        <tbody id="tableBody">
+            </tbody>
+    </table>
+    <div id="loader" class="no-data">Ma'lumotlar yuklanmoqda...</div>
+</div>
+
+<script>
+    const SHEET_ID = '1cbs4i6yvVWgSPurvqz4JolXxhtzGm0PZA4OdTkinPvU';
+    const SHEET_NAME = 'Davomat'; // Varaq nomi aynan shunday bo'lishi kerak
+
+    async function loadAttendanceData() {
+        const url = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:json&sheet=${SHEET_NAME}`;
+        
+        try {
+            const response = await fetch(url);
+            const text = await response.text();
+            const json = JSON.parse(text.substr(47).slice(0, -2));
+            return json.table.rows;
+        } catch (error) {
+            console.error("Ma'lumot olishda xato:", error);
+            document.getElementById('loader').innerText = "Ma'lumot topilmadi yoki jadval 'Publish to web' qilinmagan.";
+            return [];
+        }
+    }
+
+    async function renderTable(filterDate = '', filterName = '') {
+        const rows = await loadAttendanceData();
+        const tbody = document.getElementById('tableBody');
+        const loader = document.getElementById('loader');
+        tbody.innerHTML = '';
+        
+        let count = 0;
+        rows.forEach(row => {
+            const dateStr = row.c[0] ? (row.c[0].f || row.c[0].v.toString()) : '';
+            const name = row.c[1] ? row.c[1].v : '';
+            const id = row.c[2] ? row.c[2].v : '';
+
+            // Kalendar va ism bo'yicha filter
+            if (filterDate && !dateStr.includes(filterDate)) return;
+            if (filterName && !name.toLowerCase().includes(filterName.toLowerCase())) return;
+
+            count++;
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+                <td>${dateStr}</td>
+                <td><strong>${name}</strong></td>
+                <td>${id}</td>
+                <td><span class="badge">Keldi</span></td>
+            `;
+            tbody.appendChild(tr);
+        });
+
+        loader.style.display = count > 0 ? 'none' : 'block';
+        if (count === 0) loader.innerText = "Hech qanday ma'lumot topilmadi.";
+    }
+
+    function applyFilters() {
+        const date = document.getElementById('dateInput').value;
+        const name = document.getElementById('nameInput').value;
+        renderTable(date, name);
+    }
+
+    function resetFilters() {
+        document.getElementById('dateInput').value = '';
+        document.getElementById('nameInput').value = '';
+        renderTable();
+    }
+
+    // Soatni yangilab turish
+    setInterval(() => {
+        document.getElementById('clock').innerText = new Date().toLocaleString('uz-UZ');
+    }, 1000);
+
+    // Dastlabki yuklash
+    renderTable();
+</script>
+
+</body>
+</html>
