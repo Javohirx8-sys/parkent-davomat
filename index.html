@@ -20,116 +20,91 @@
         td { padding: 12px; border-bottom: 1px solid #eee; color: #333; }
         tr:nth-child(even) { background-color: #fdfdfd; }
         tr:hover { background-color: #f1f4f6; }
-        .badge { background: #27ae60; color: white; padding: 4px 10px; border-radius: 50px; font-size: 12px; }
-        .no-data { text-align: center; padding: 40px; color: #999; }
+        .badge { color: white; padding: 5px 12px; border-radius: 50px; font-size: 12px; font-weight: bold; display: inline-block; }
+        .badge.in { background: #27ae60; }
+        .badge.out { background: #e74c3c; }
+        .no-data { text-align: center; padding: 40px; color: #999; font-size: 16px; }
     </style>
 </head>
 <body>
-
 <div class="container">
     <div class="header">
         <h1>Parkent Davomat Monitoringi</h1>
-        <div id="clock" style="font-weight: bold; color: #3498db;"></div>
+        <div id="clock" style="font-weight: bold; color: #3498db; font-size: 18px;"></div>
     </div>
-
     <div class="filters">
         <div class="filter-group">
-            <label>Kalendar (Sana):</label>
-            <input type="date" id="dateInput">
+            <label>Sana bo'yicha qidiruv:</label>
+            <input type="date" id="dateInput" onchange="applyFilters()">
         </div>
         <div class="filter-group">
             <label>Xodim Ismi:</label>
-            <input type="text" id="nameInput" placeholder="Ism bo'yicha qidiruv...">
+            <input type="text" id="nameInput" placeholder="Ism bo'yicha qidiruv..." oninput="applyFilters()">
         </div>
-        <button onclick="applyFilters()">Qidirish</button>
         <button style="background: #95a5a6;" onclick="resetFilters()">Tozalash</button>
     </div>
-
     <table id="attendanceTable">
         <thead>
             <tr>
                 <th>Sana va Vaqt</th>
                 <th>Xodim Ismi</th>
                 <th>Xodim ID</th>
-                <th>Holat</th>
+                <th>Harakat (Holat)</th>
             </tr>
         </thead>
-        <tbody id="tableBody">
-            </tbody>
+        <tbody id="tableBody"></tbody>
     </table>
     <div id="loader" class="no-data">Ma'lumotlar yuklanmoqda...</div>
 </div>
-
 <script>
     const SHEET_ID = '1cbs4i6yvVWgSPurvqz4JolXxhtzGm0PZA4OdTkinPvU';
-    const SHEET_NAME = 'Davomat'; // Varaq nomi aynan shunday bo'lishi kerak
-
+    const SHEET_NAME = 'Davomat'; 
     async function loadAttendanceData() {
-        const url = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:json&sheet=${SHEET_NAME}`;
-        
+        const url = `https://google.com{SHEET_ID}/gviz/tq?tqx=out:json&sheet=${SHEET_NAME}`;
         try {
             const response = await fetch(url);
             const text = await response.text();
-            const json = JSON.parse(text.substr(47).slice(0, -2));
+            const json = JSON.parse(text.substring(text.indexOf("{"), text.lastIndexOf("}") + 1));
             return json.table.rows;
         } catch (error) {
-            console.error("Ma'lumot olishda xato:", error);
-            document.getElementById('loader').innerText = "Ma'lumot topilmadi yoki jadval 'Publish to web' qilinmagan.";
+            console.error("Xato:", error);
+            document.getElementById('loader').innerText = "Xato: Jadval internetga ochilmagan.";
             return [];
         }
     }
-
     async function renderTable(filterDate = '', filterName = '') {
         const rows = await loadAttendanceData();
         const tbody = document.getElementById('tableBody');
         const loader = document.getElementById('loader');
         tbody.innerHTML = '';
-        
+        if (!rows || rows.length === 0) { loader.style.display = 'block'; return; }
         let count = 0;
-        rows.forEach(row => {
+        const reversedRows = [...rows].reverse();
+        reversedRows.forEach(row => {
+            if (!row.c) return;
             const dateStr = row.c[0] ? (row.c[0].f || row.c[0].v.toString()) : '';
             const name = row.c[1] ? row.c[1].v : '';
-            const id = row.c[2] ? row.c[2].v : '';
-
-            // Kalendar va ism bo'yicha filter
+            const id = row.c[2] ? row.c[2].v : 'Mavjud emas';
+            const status = row.c[3] ? row.c[3].v.toString().trim().toLowerCase() : 'kirish'; 
             if (filterDate && !dateStr.includes(filterDate)) return;
             if (filterName && !name.toLowerCase().includes(filterName.toLowerCase())) return;
-
             count++;
             const tr = document.createElement('tr');
-            tr.innerHTML = `
-                <td>${dateStr}</td>
-                <td><strong>${name}</strong></td>
-                <td>${id}</td>
-                <td><span class="badge">Keldi</span></td>
-            `;
+            let statusBadge = `<span class="badge in">Kirish</span>`;
+            if (status === 'chiqish' || status === 'chiqdi' || status === 'out') {
+                statusBadge = `<span class="badge out">Chiqish</span>`;
+            }
+            tr.innerHTML = `<td>${dateStr}</td><td><strong>${name}</strong></td><td>${id}</td><td>${statusBadge}</td>`;
             tbody.appendChild(tr);
         });
-
         loader.style.display = count > 0 ? 'none' : 'block';
         if (count === 0) loader.innerText = "Hech qanday ma'lumot topilmadi.";
     }
-
-    function applyFilters() {
-        const date = document.getElementById('dateInput').value;
-        const name = document.getElementById('nameInput').value;
-        renderTable(date, name);
-    }
-
-    function resetFilters() {
-        document.getElementById('dateInput').value = '';
-        document.getElementById('nameInput').value = '';
-        renderTable();
-    }
-
-    // Soatni yangilab turish
-    setInterval(() => {
-        document.getElementById('clock').innerText = new Date().toLocaleString('uz-UZ');
-    }, 1000);
-
-    // Dastlabki yuklash
+    function applyFilters() { renderTable(document.getElementById('dateInput').value, document.getElementById('nameInput').value); }
+    function resetFilters() { document.getElementById('dateInput').value = ''; document.getElementById('nameInput').value = ''; renderTable(); }
+    setInterval(() => { document.getElementById('clock').innerText = new Date().toLocaleString('uz-UZ'); }, 1000);
+    setInterval(() => { applyFilters(); }, 15000);
     renderTable();
 </script>
-
 </body>
 </html>
