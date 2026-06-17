@@ -18,7 +18,7 @@ sheet = client.open_by_key(SHEET_ID).worksheet(SHEET_NAME)
 # Hikvision Sozlamalari (Rasmizdagi IP bo'yicha)
 HIK_IP = "192.168.1.116"
 HIK_USER = "admin"
-HIK_PASS = "SizningTurniketParolingiz"  # SHU YERGA TURNIKET LOGIN PAROLINI YOZING!
+HIK_PASS = "qwerty12"  
 
 def get_latest_events():
     url = f"http://{HIK_IP}/ISAPI/AccessControl/AcsEvent?SearchID=1"
